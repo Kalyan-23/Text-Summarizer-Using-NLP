@@ -1,7 +1,8 @@
 import streamlit as st
 import pandas as pd
 import re
-import time
+from html import escape
+from ranking import STOPWORDS, clean_word, sent_tokenize, summarize, tfidf_scores
 import math
 from collections import Counter
 from heapq import nlargest
@@ -189,163 +190,6 @@ hr { border-color: var(--border) !important; }
 # ═════════════════════════════════════════════════════════════════════════════
 #  NLP ENGINE
 # ═════════════════════════════════════════════════════════════════════════════
-
-def sent_tokenize(text: str) -> list:
-    text    = text.strip()
-    pattern = r'(?<!\w\.\w.)(?<![A-Z][a-z]\.)(?<=\.|\?|!)\s+'
-    parts   = re.split(pattern, text)
-    return [s.strip() for s in parts if s.strip()]
-
-
-STOPWORDS = set("""
-a an the and or but if in on at to for of with by from as is was are were be been
-being have has had do does did will would could should may might shall can
-not no nor so yet both either neither each few more most other some such only own
-same than too very s t just don doesn didn wasn isn aren wouldn couldn hadn shouldn
-mustn i me my myself we our ours ourselves you your yours yourself he him his
-himself she her hers herself it its itself they them their theirs themselves what
-which who whom this that these those am about above after again against all also
-any because before between both down during further how into once since still
-through under until upon when where while who with i'd i'll i'm i've let's
-she'd she'll she's that'll that's there's they'd they'll they're they've
-we'd we'll we're we've what's when's where's who'd who'll who's why's
-you'd you'll you're you've
-""".split())
-
-
-def clean_word(w: str) -> str:
-    return re.sub(r'[^a-z]', '', w.lower())
-
-
-def word_freq(sentences: list) -> dict:
-    freq = {}
-    for sent in sentences:
-        for word in sent.split():
-            w = clean_word(word)
-            if w and w not in STOPWORDS and len(w) > 1:
-                freq[w] = freq.get(w, 0) + 1
-    if not freq:
-        return freq
-    max_f = max(freq.values())
-    return {w: v / max_f for w, v in freq.items()}
-
-
-def sentence_scores(sentences: list, freq: dict) -> dict:
-    scores = {}
-    for sent in sentences:
-        for word in sent.split():
-            w = clean_word(word)
-            if w in freq:
-                scores[sent] = scores.get(sent, 0) + freq[w]
-    return scores
-
-
-def tfidf_scores(sentences: list) -> dict:
-    n       = len(sentences)
-    tf_list = []
-    df      = {}
-    for sent in sentences:
-        words = [
-            clean_word(w) for w in sent.split()
-            if clean_word(w) and clean_word(w) not in STOPWORDS
-        ]
-        total = len(words) or 1
-        tf    = {w: words.count(w) / total for w in set(words)}
-        tf_list.append(tf)
-        for w in set(words):
-            df[w] = df.get(w, 0) + 1
-
-    scores = {}
-    for i, sent in enumerate(sentences):
-        score = 0.0
-        for w, tf_val in tf_list[i].items():
-            idf    = math.log((n + 1) / (df.get(w, 0) + 1))
-            score += tf_val * idf
-        scores[sent] = score
-    return scores
-
-
-def cosine_sim(vec1: dict, vec2: dict) -> float:
-    common = set(vec1) & set(vec2)
-    if not common:
-        return 0.0
-    num = sum(vec1[w] * vec2[w] for w in common)
-    den = (
-        math.sqrt(sum(v ** 2 for v in vec1.values())) *
-        math.sqrt(sum(v ** 2 for v in vec2.values()))
-    )
-    return num / den if den else 0.0
-
-
-def sent_vector(sent: str, freq: dict) -> dict:
-    vec = {}
-    for w in sent.split():
-        cw = clean_word(w)
-        if cw in freq:
-            vec[cw] = vec.get(cw, 0) + freq[cw]
-    return vec
-
-
-def lexrank_scores(sentences: list, freq: dict, iterations: int = 20) -> dict:
-    vecs = [sent_vector(s, freq) for s in sentences]
-    n    = len(sentences)
-    sim  = [[cosine_sim(vecs[i], vecs[j]) for j in range(n)] for i in range(n)]
-    for i in range(n):
-        row_sum = sum(sim[i]) or 1
-        sim[i]  = [v / row_sum for v in sim[i]]
-
-    scores = [1.0 / n] * n
-    d      = 0.85
-    for _ in range(iterations):
-        scores = [
-            (1 - d) / n + d * sum(sim[j][i] * scores[j] for j in range(n))
-            for i in range(n)
-        ]
-    return {sentences[i]: scores[i] for i in range(n)}
-
-
-def textrank_scores(sentences: list) -> dict:
-    freq = word_freq(sentences)
-    return lexrank_scores(sentences, freq)
-
-
-def summarize(text: str, method: str, ratio: float = 0.3, max_sentences: int = 5) -> dict:
-    sentences = sent_tokenize(text)
-    if len(sentences) < 2:
-        return {
-            "summary"       : text,
-            "selected"      : sentences,
-            "all_sentences" : sentences,
-            "scores"        : {},
-        }
-
-    n_select = max(1, min(max_sentences, round(len(sentences) * ratio)))
-
-    if method == "Frequency (Baseline)":
-        freq   = word_freq(sentences)
-        scores = sentence_scores(sentences, freq)
-    elif method == "TF-IDF":
-        scores = tfidf_scores(sentences)
-    elif method == "TextRank":
-        scores = textrank_scores(sentences)
-    elif method == "LexRank":
-        freq   = word_freq(sentences)
-        scores = lexrank_scores(sentences, freq)
-    else:
-        freq   = word_freq(sentences)
-        scores = sentence_scores(sentences, freq)
-
-    selected = nlargest(n_select, sentences, key=lambda s: scores.get(s, 0))
-    ordered  = [s for s in sentences if s in selected]
-    summary  = " ".join(ordered)
-
-    return {
-        "summary"       : summary,
-        "selected"      : set(ordered),
-        "all_sentences" : sentences,
-        "scores"        : scores,
-    }
-
 
 def text_stats(text: str) -> dict:
     words   = text.split()
@@ -567,13 +411,15 @@ with st.sidebar:
     method_info = {
         "Frequency (Baseline)" : "Scores sentences by normalised term frequency. Fast & interpretable.",
         "TF-IDF"               : "Weights terms by frequency × inverse document frequency. Rewards rare informative terms.",
-        "TextRank"             : "Graph-based ranking via cosine similarity — inspired by PageRank.",
-        "LexRank"              : "Stochastic graph walk over sentence similarity matrix (power iteration).",
+        "TextRank"             : "Link sentences by word overlap adjusted for length.",
+        "LexRank"              : "Link sentences by TF-IDF cosine similarity above a 0.15 threshold.",
     }
     st.caption(method_info[method])
 
     st.markdown("---")
     st.markdown("**READING SPEED**")
+    fraction = st.slider("Summary length (%)", 10, 90, 30, step=5) / 100
+    cap = st.slider("Maximum sentences", 1, 15, 5)
     wpm = st.slider("Words per minute", 100, 400, 200, step=50)
 
     st.markdown("---")
@@ -688,12 +534,8 @@ with tab1:
         """, unsafe_allow_html=True)
 
         if run_btn and input_text.strip():
-            with st.spinner(""):
-                prog = st.progress(0)
-                for i in range(100):
-                    time.sleep(0.005)
-                    prog.progress(i + 1)
-                result = summarize(input_text, method, 0.3, 5)
+            with st.spinner("Ranking sentences…"):
+                result = summarize(input_text, method, fraction, cap)
                 st.session_state["summary_result"]   = result
                 st.session_state["input_text_cache"] = input_text
 
@@ -718,7 +560,7 @@ with tab1:
                     "snippet"    : input_text[:120].replace("\n", " ") + "…",
                     "summary"    : result["summary"],
                 })
-                prog.empty()
+
 
         if "summary_result" in st.session_state:
             res  = st.session_state["summary_result"]
@@ -731,12 +573,14 @@ with tab1:
                         font-family:'Share Tech Mono',monospace; font-size:0.82rem;
                         line-height:1.8; color:#e0f7ff; min-height:200px;
                         box-shadow:0 0 20px rgba(0,245,255,0.1);">
-              {summ}
+              {escape(summ)}
             </div>
             """, unsafe_allow_html=True)
 
             st.markdown("<br>", unsafe_allow_html=True)
 
+            st.download_button("Download summary", summ, file_name="summary.txt", mime="text/plain")
+            st.caption("Run Process again after changing length or ranking settings.")
             # ── Row 1: Core stats ─────────────────────────────────────────
             orig_stats = text_stats(orig)
             summ_stats = text_stats(summ)
@@ -886,7 +730,7 @@ with tab1:
                 f'<span style="display:block; background:rgba(0,245,255,{opacity:.2f}); '
                 f'{border} {glow} color:{color}; padding:0.4rem 0.8rem; margin:0.2rem 0; '
                 f'font-family:Share Tech Mono,monospace; font-size:0.78rem; border-radius:2px;">'
-                f'[{norm:.2f}] &nbsp; {sent}</span>'
+                f'[{norm:.2f}] &nbsp; {escape(sent)}</span>'
             )
 
         st.markdown(
@@ -977,7 +821,7 @@ with tab2:
                             padding:1rem; font-family:'Share Tech Mono',monospace;
                             font-size:0.75rem; line-height:1.7; color:#cce8f0;
                             height:300px; overflow-y:auto;">
-                  {art[:3000]}{'…' if len(art) > 3000 else ''}
+                  {escape(art[:3000])}{'…' if len(art) > 3000 else ''}
                 </div>""", unsafe_allow_html=True)
 
             with col_y:
@@ -996,7 +840,7 @@ with tab2:
                 </div>""", unsafe_allow_html=True)
 
             if st.button("⚡ SUMMARISE THIS ARTICLE", use_container_width=True):
-                result    = summarize(art, method, 0.3, 5)
+                result    = summarize(art, method, fraction, cap)
                 sent_data = analyze_sentiment(art)
                 kws       = top_keywords(art, 3)
                 rt_orig   = reading_time(art, wpm)
@@ -1014,7 +858,7 @@ with tab2:
                             font-family:'Share Tech Mono',monospace; font-size:0.8rem;
                             line-height:1.8; color:#e0f7ff;
                             box-shadow:0 0 15px rgba(57,255,20,0.1);">
-                  {result['summary']}
+                  {escape(result['summary'])}
                 </div>""", unsafe_allow_html=True)
 
                 da, db, dc, dd = st.columns(4)
@@ -1054,7 +898,7 @@ with tab3:
             results   = {}
             prog2     = st.progress(0)
             for i, m in enumerate(methods):
-                results[m] = summarize(lab_text, m, 0.3, 5)
+                results[m] = summarize(lab_text, m, fraction, cap)
                 prog2.progress(int((i + 1) / len(methods) * 100))
             prog2.empty()
 
@@ -1132,7 +976,7 @@ with tab3:
                   </div>
                   <div style="font-family:'Share Tech Mono',monospace; font-size:0.8rem;
                               color:#e0f7ff; line-height:1.75;">
-                    {summ}
+                    {escape(summ)}
                   </div>
                 </div>
                 """, unsafe_allow_html=True)
@@ -1172,8 +1016,8 @@ with tab3:
         "TextRank" : {
             "complexity" : "O(n² · iter)",
             "desc"       : (
-                "Builds a graph where nodes are sentences and edges are cosine "
-                "similarity weights. Runs power iteration (similar to PageRank) "
+                "Builds a graph where nodes are sentences and edges use shared words with "
+                "length normalisation. Runs power iteration (similar to PageRank) "
                 "to find the most 'central' sentences in the document."
             ),
             "pros" : ["Fully unsupervised", "Captures inter-sentence relationships", "Robust"],
@@ -1182,8 +1026,8 @@ with tab3:
         "LexRank" : {
             "complexity" : "O(n² · iter)",
             "desc"       : (
-                "Like TextRank but uses a stochastic adjacency matrix with a "
-                "damping factor (0.85), making it a proper random-walk model "
+                "Uses TF-IDF cosine links of at least 0.15 and a "
+                "damping factor of 0.85 for a random walk "
                 "over the sentence similarity graph."
             ),
             "pros" : ["Mathematically grounded", "Handles redundancy well", "Diverse summaries"],
@@ -1378,7 +1222,7 @@ with tab4:
                             color:rgba(0,245,255,0.4); background:#060d14; padding:0.5rem 0.8rem;
                             border-left:2px solid rgba(0,245,255,0.2); margin-bottom:0.5rem;
                             font-style:italic;">
-                  {h['snippet']}
+                  {escape(h['snippet'])}
                 </div>
                 """, unsafe_allow_html=True)
 
@@ -1393,7 +1237,7 @@ with tab4:
                               letter-spacing:2px; color:{mc}; margin-bottom:0.4rem;">
                     GENERATED SUMMARY
                   </div>
-                  {h['summary']}
+                  {escape(h['summary'])}
                 </div>
                 """, unsafe_allow_html=True)
 

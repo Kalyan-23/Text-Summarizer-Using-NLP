@@ -14,7 +14,7 @@ Read the passage once. If you could keep **one sentence**, which would it be?
 
 > The library opens at eight. Students asked for longer library hours during exams. The library added evening hours for students. The cafe closes at six.
 
-These are the outputs of [the ranking functions](app.py#L193-L347) for this passage. Expand a method to compare its choice with yours.
+These are the outputs of [the ranking functions](ranking.py) for this passage. Expand a method to compare its choice with yours.
 
 <details>
 <summary><strong>Frequency</strong> · Which sentence contains the most recurring terms?</summary>
@@ -35,11 +35,20 @@ The cafe sentence gets the highest score here. Its distinctive words help it out
 </details>
 
 <details>
-<summary><strong>TextRank and LexRank</strong> · Which sentence ties the story together?</summary>
+<summary><strong>TextRank</strong> · Which sentence ties the story together?</summary>
 
 > The library added evening hours for students.
 
-Both buttons return this sentence because [TextRank calls the LexRank implementation](app.py#L289-L310). The shared function builds a cosine similarity graph and runs 20 ranking iterations.
+TextRank links sentences by the number of words they share, adjusted for length. This sentence connects the request for longer hours to the library’s response.
+
+</details>
+
+<details>
+<summary><strong>LexRank</strong> · Does weighting rarer words change the choice?</summary>
+
+> Students asked for longer library hours during exams.
+
+Yes. LexRank builds TF-IDF vectors and keeps cosine similarity links of 0.15 or more. Both graph methods use the same centrality calculation, with different edge weights. Try changing “Students” to “Visitors” and compare the results.
 
 </details>
 
@@ -52,9 +61,11 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-Paste the passage into the text area, choose a method and select **Process**. The app requests about 30% of the sentences, with a minimum of one and a cap of five. Try the comparison view to see the methods side by side.
+Paste the passage into the text area, choose a method and select **Process**. The default selects about 30% of distinct sentences, up to five. Adjust the sidebar percentage and cap, then download the result as text. Try the comparison view to see the methods side by side.
 
-The analysis tools also show [keywords](app.py#L373-L390), reading time, word-list sentiment and rule-based entity guesses. Adjust the reading speed from 100 to 400 words per minute.
+The analysis tools also show [keywords](app.py), reading time, word-list sentiment and rule-based entity guesses. Adjust the reading speed from 100 to 400 words per minute.
+
+Run `python -m unittest` to verify both ranking methods, duplicate handling and sentence limits.
 
 ## Dataset
 
