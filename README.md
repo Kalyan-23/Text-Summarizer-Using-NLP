@@ -1,131 +1,81 @@
-⚡ Text Summarizer Using NLP
+<p align="center">
+  <a href="#pick-a-sentence"><img width="100%" src=".github/readme/cover.svg" alt="Text Summarizer · Compare summaries"></a>
+</p>
 
-A powerful **Natural Language Processing (NLP)** application that generates concise summaries from long text using multiple extractive summarization techniques — built with **pure Python and Streamlit**.
+<p align="center">
+  <a href="#pick-a-sentence">Pick a sentence</a> &nbsp; · &nbsp; <a href="#run-locally">Run locally</a> &nbsp; · &nbsp; <a href="#dataset">Dataset</a> &nbsp; · &nbsp; <a href="#screenshots">Screenshots</a>
+</p>
 
----
+**Text Summarizer** selects sentences from an article and keeps them in their original order. Switch ranking methods to see how often an important sentence loses to an unusual one.
 
-## 🚀 Project Overview
+## Pick a sentence
 
-This project implements an **intelligent text summarization system** capable of reducing lengthy articles into meaningful summaries while preserving key information.
+Read the passage once. If you could keep **one sentence**, which would it be?
 
-It supports multiple NLP algorithms such as:
+> The library opens at eight. Students asked for longer library hours during exams. The library added evening hours for students. The cafe closes at six.
 
-* Frequency-Based Summarization
-* TF-IDF
-* TextRank
-* LexRank
+These are the outputs of [the ranking functions](app.py#L193-L347) for this passage. Expand a method to compare its choice with yours.
 
-Additionally, it provides advanced features like:
+<details>
+<summary><strong>Frequency</strong> · Which sentence contains the most recurring terms?</summary>
 
-* 📌 Top Keywords Extraction
-* 😊 Sentiment Analysis
-* 🧠 Named Entity Recognition (NER)
-* ⏱ Reading Time Estimation
+> Students asked for longer library hours during exams.
 
----
+The second sentence gains weight from repeated words including *students*, *library* and *hours*. It also earns points for other content words.
 
-## 🧠 Features
+</details>
 
-* 🔹 Multi-algorithm summarization (Frequency, TF-IDF, TextRank, LexRank)
-* 🔹 Interactive UI using Streamlit
-* 🔹 Dataset explorer for real-world news data
-* 🔹 Keyword extraction using TF-IDF
-* 🔹 Sentiment analysis (positive / negative / neutral)
-* 🔹 Named entity detection (Person, Organization, Location)
-* 🔹 Reading time comparison (original vs summary)
-* 🔹 Algorithm comparison dashboard
+<details>
+<summary><strong>TF-IDF</strong> · Which detail stands out?</summary>
 
----
+> The cafe closes at six.
 
-## 📂 Project Structure
+The cafe sentence gets the highest score here. Its distinctive words help it outrank the update about the library. A rare detail can distract from the main story.
 
-```
-├── app.py                 # Main Streamlit application
-├── requirements.txt       # Required libraries
-├── dataset/
-│   └── news_summary.csv   # Dataset file
-└── README.md
-```
+</details>
 
----
+<details>
+<summary><strong>TextRank and LexRank</strong> · Which sentence ties the story together?</summary>
 
-## 📊 Dataset
+> The library added evening hours for students.
 
-This project uses a **news summarization dataset**.
+Both buttons return this sentence because [TextRank calls the LexRank implementation](app.py#L289-L310). The shared function builds a cosine similarity graph and runs 20 ranking iterations.
 
-### 🔗 Dataset Link
+</details>
 
-* Kaggle Dataset: https://www.kaggle.com/datasets/sunnysai12345/news-summary
+## Run locally
 
-### 📁 Your Dataset File
-
-* Included dataset: 
-
-The dataset typically contains:
-
-* `article` / `ctext` → Full news article
-* `highlights` / `text` → Summary
-
----
-
-## 📦 Requirements
-
-Your project uses the following libraries:
-
-```
-streamlit
-pandas
-numpy
-nltk
-scikit-learn
+```sh
+git clone https://github.com/Kalyan-23/Text-Summarizer-Using-NLP.git
+cd Text-Summarizer-Using-NLP
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
 ```
 
-## 🧪 Algorithms Used
+Paste the passage into the text area, choose a method and select **Process**. The app requests about 30% of the sentences, with a minimum of one and a cap of five. Try the comparison view to see the methods side by side.
 
-| Algorithm | Description                                |
-| --------- | ------------------------------------------ |
-| Frequency | Scores sentences based on word frequency   |
-| TF-IDF    | Highlights important words across document |
-| TextRank  | Graph-based ranking (like PageRank)        |
-| LexRank   | Probabilistic graph-based summarization    |
+The analysis tools also show [keywords](app.py#L373-L390), reading time, word-list sentiment and rule-based entity guesses. Adjust the reading speed from 100 to 400 words per minute.
 
----
+## Dataset
 
-## 📸 Screenshots
+Pasted text works on its own. To explore news examples, download the [News Summary dataset](https://www.kaggle.com/datasets/sunnysai12345/news-summary) and upload the extracted CSV. The file is separate from this repository.
 
-<img width="1911" height="915" alt="Screenshot 2026-04-16 225006" src="https://github.com/user-attachments/assets/76e29b31-56cc-4e8e-a566-2af97100fc54" />
-<br><br>
-<img width="1919" height="907" alt="Screenshot 2026-04-16 225033" src="https://github.com/user-attachments/assets/c72d59c8-c00d-487c-9e7a-43d3487c1543" />
-<br><br>
-<img width="1364" height="885" alt="Screenshot 2026-04-16 225116" src="https://github.com/user-attachments/assets/9eaf6170-6dda-46a1-821e-451d7d728335" />
+| Format | Article | Reference summary |
+| --- | --- | --- |
+| News Summary | `ctext` | `text` |
+| CNN / Daily Mail | `article` | `highlights` |
 
----
+## Screenshots
 
-## 💡 Use Cases
+<details>
+<summary><strong>Open the original three interface screenshots</strong></summary>
 
-* News summarization
-* Academic content summarization
-* Blog/article compression
-* Content analysis tools
+![Text Summarizer — application screenshot 1](https://github.com/user-attachments/assets/76e29b31-56cc-4e8e-a566-2af97100fc54)
 
----
+![Text Summarizer — application screenshot 2](https://github.com/user-attachments/assets/c72d59c8-c00d-487c-9e7a-43d3487c1543)
 
-## 🔮 Future Improvements
+![Text Summarizer — application screenshot 3](https://github.com/user-attachments/assets/9eaf6170-6dda-46a1-821e-451d7d728335)
 
-* 🔹 Add abstractive summarization (Transformers / BERT)
-* 🔹 Improve NER using spaCy
-* 🔹 Deploy on cloud (Streamlit Cloud / AWS)
-* 🔹 Add multilingual support
+</details>
 
-
-
-
-
-
-
-
-
-
-
-
-
+[Application](app.py) · [Dependencies](requirements.txt)
