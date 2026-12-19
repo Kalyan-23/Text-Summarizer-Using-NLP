@@ -90,3 +90,21 @@ Pasted text works on its own. To explore news examples, download the [News Summa
 </details>
 
 [Application](app.py) · [Dependencies](requirements.txt)
+
+## Diversity and reference-based evaluation
+
+The selector now balances normalized ranking scores against Jaccard overlap
+with already selected sentences, reducing near-duplicate summary points.
+Pass `diversity=0` to `summarize` for pure ranking or adjust it from 0 to 1.
+
+To compare the four algorithms against human-written reference summaries,
+create `references.jsonl` with one JSON object per line containing non-empty
+`text` and `reference` strings, then run:
+
+```bash
+python evaluate.py references.jsonl --ratio 0.3 --max-sentences 5
+python -m unittest -v
+```
+
+The report shows mean ROUGE-1 and ROUGE-L F1, measuring word overlap and
+sequence overlap. These are reference-based diagnostics, not proof of factuality.

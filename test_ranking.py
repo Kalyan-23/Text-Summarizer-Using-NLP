@@ -31,3 +31,15 @@ class RankingTests(unittest.TestCase):
     def test_bad_settings(self):
         with self.assertRaises(ValueError):
             summarize(TEXT, "LexRank", ratio=0)
+
+
+    def test_diversity_and_rouge(self):
+        from ranking import _diverse_selection
+        from evaluate import rouge, evaluate
+        a, b, c = "Library extends evening hours.", "Library extends evening hours again.", "Cafe closes."
+        scores = {a: 1.0, b: 0.99, c: 0.6}
+        self.assertEqual(_diverse_selection([a, b, c], scores, 2, 0), {a, b})
+        self.assertEqual(_diverse_selection([a, b, c], scores, 2, 0.5), {a, c})
+        self.assertEqual(rouge("same words", "same words"), {"rouge1_f1": 1, "rougeL_f1": 1})
+        self.assertEqual(rouge("one two", "two one")["rougeL_f1"], .5)
+        self.assertEqual(len(evaluate([{"text": TEXT, "reference": a}])), 4)

@@ -2,7 +2,6 @@
 import math
 import re
 from collections import Counter
-from heapq import nlargest
 
 
 def sent_tokenize(text: str) -> list:
@@ -147,8 +146,27 @@ def textrank_scores(sentences):
     return _centrality(sentences, _graph(sentences, lexical=False))
 
 
-def summarize(text, method, ratio=0.3, max_sentences=5):
-    if not 0 < ratio <= 1 or max_sentences < 1:
+def _diverse_selection(sentences, scores, count, diversity):
+    """Maximal marginal relevance: prefer relevance while avoiding near-duplicates."""
+    words = {s: set(_tokens(s)) for s in sentences}
+    peak = max((scores.get(s, 0) for s in sentences), default=0) or 1.0
+    selected = []
+    remaining = list(sentences)
+    while remaining and len(selected) < count:
+        def value(s):
+            overlap = max((len(words[s] & words[chosen]) / max(1, len(words[s] | words[chosen]))
+                           for chosen in selected), default=0.0)
+            return (1 - diversity) * scores.get(s, 0) / peak - diversity * overlap
+        chosen = max(remaining, key=value)  # stable source-order ties
+        selected.append(chosen)
+        remaining.remove(chosen)
+    return set(selected)
+
+
+def summarize(text, method, ratio=0.3, max_sentences=5, *, diversity=0.25):
+    if not 0 <= diversity <= 1:
+        raise ValueError("Diversity must be between zero and one.")
+    if not 0 < ratio <= 1 or not isinstance(max_sentences, int) or max_sentences < 1:
         raise ValueError("Choose a positive sentence limit and a ratio up to 1.")
     sentences = list(dict.fromkeys(sent_tokenize(text)))
     if not sentences:
@@ -164,7 +182,7 @@ def summarize(text, method, ratio=0.3, max_sentences=5):
     else:
         raise ValueError("Unknown ranking method.")
     count = max(1, min(max_sentences, round(len(sentences) * ratio)))
-    selected = set(nlargest(count, sentences, key=lambda s: scores.get(s, 0)))
+    selected = _diverse_selection(sentences, scores, count, diversity)
     ordered = [s for s in sentences if s in selected]
     return dict(summary=" ".join(ordered), selected=selected,
                 all_sentences=sentences, scores=scores)
